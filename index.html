@@ -468,7 +468,8 @@ function detectCrop(b){
     if(rh>rw){angle+=Math.PI/2;[rw,rh]=[rh,rw];}
     const cs=Math.cos(rect.a),sn=Math.sin(rect.a),u=(rect.u0+rect.u1)/2,v=(rect.v0+rect.v1)/2;
     // Keep a tiny inset so the tabletop does not appear along the card edge.
-    const inset=Math.min(rw,rh)*.008;
+    // Trim a small safety margin to avoid including clear-plastic holder edges.
+    const inset=Math.min(rw,rh)*.018;
     best={cx:(u*cs-v*sn)/scale,cy:(u*sn+v*cs)/scale,w:(rw-2*inset)/scale,h:(rh-2*inset)/scale,a:((angle%Math.PI)+Math.PI/2)%Math.PI-Math.PI/2,confidence:score};
    }
   }
@@ -517,9 +518,12 @@ function detectBrightCardCrop(b){
    const score=ratioScore*.72+centerScore*.18+areaScore*.10;
    if(score>bestScore){
     bestScore=score;
-    const pad=Math.min(bw,bh)*.025;
+    // The bright card face sits inside the clear plastic holder. Inset the detected face
+    // instead of expanding the crop into the holder rim.
+    const inset=Math.min(bw,bh)*.018;
+    const cw=Math.max(1,bw-inset*2),ch=Math.max(1,bh-inset*2);
     best={cx:(minX+maxX+1)/2/scale,cy:(minY+maxY+1)/2/scale,
-     w:(bw+pad*2)/scale,h:(bh+pad*2)/scale,a:0,confidence:score};
+     w:cw/scale,h:ch/scale,a:0,confidence:score};
    }
   }
  }
