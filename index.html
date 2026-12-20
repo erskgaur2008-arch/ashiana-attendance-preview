@@ -49,7 +49,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 #cropModal .crow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 #cropModal .crow button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
 #cropModal .crow button.pri{background:var(--g);color:#fff;border-color:var(--g)}
-</style>
+.fine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px;color:#64748b;font-size:14px}.fine button{padding:6px 10px;min-height:34px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font-size:14px}.fine span{font-weight:700;color:#0f172a;margin-left:auto}</style>
 </head>
 <body>
 <div style="background:#fff7ed;color:#9a3412;border:2px solid #fb923c;padding:12px 16px;text-align:center;font-weight:700">PREVIEW TEST SITE — ID card crop / straighten testing only. Live print submission and file uploads are disabled. Production is not connected.</div>
@@ -74,8 +74,8 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
     </div>
     <div id="idMode" class="hide">
       <div class="mut">ID card ki photo chunein. Card tedha ya table par rakha ho to bhi apne aap pehchan kar seedha aur crop hokar A4 page par asli size (85.6 × 54 mm) mein aayega.</div>
-      <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ Ghumayein</button></span></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"></div>
-      <div class="slot"><div class="top"><b>Peeche ka hissa (Back)</b><span class="acts"><button type="button" id="cropB">✂ Crop</button><button type="button" id="rotB">↻ Ghumayein</button></span></div><input type="file" id="fB" accept="image/jpeg,image/png,image/webp"></div>
+      <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ 90°</button></span></div><div class="fine">Seedha karein: <button type="button" id="lessF">− 1°</button><button type="button" id="moreF">+ 1°</button><button type="button" id="resetF">Reset</button><span id="angleF">0°</span></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"></div>
+      <div class="slot"><div class="top"><b>Peeche ka hissa (Back)</b><span class="acts"><button type="button" id="cropB">✂ Crop</button><button type="button" id="rotB">↻ 90°</button></span></div><div class="fine">Seedha karein: <button type="button" id="lessB">− 1°</button><button type="button" id="moreB">+ 1°</button><button type="button" id="resetB">Reset</button><span id="angleB">0°</span></div><input type="file" id="fB" accept="image/jpeg,image/png,image/webp"></div>
       <label class="chk"><input type="checkbox" id="ac" checked> Auto crop + seedha karein (card apne aap detect hoga)</label>
       <label class="chk"><input type="checkbox" id="enId"> ✨ Photo saaf karein (andheri / dhundhli photo ke liye)</label>
       <canvas id="idcv" width="2480" height="3508"></canvas>
@@ -610,8 +610,11 @@ async function pickSlot(k,file){
 }
 $("fF").onchange=e=>pickSlot("front",e.target.files[0]);
 $("fB").onchange=e=>pickSlot("back",e.target.files[0]);
-$("rotF").onclick=()=>{slots.front.rot+=90;renderId();};
-$("rotB").onclick=()=>{slots.back.rot+=90;renderId();};
+function setFineAngle(k,d){const sl=slots[k];sl.rot=((sl.rot+d)%360+360)%360;const id=k==="front"?"F":"B";$( "angle"+id).textContent=(sl.rot>180?sl.rot-360:sl.rot)+"°";renderId();}
+function resetAngle(k){slots[k].rot=0;const id=k==="front"?"F":"B";$("angle"+id).textContent="0°";renderId();}
+$("rotF").onclick=()=>setFineAngle("front",90);$("rotB").onclick=()=>setFineAngle("back",90);
+$("lessF").onclick=()=>setFineAngle("front",-1);$("moreF").onclick=()=>setFineAngle("front",1);$("resetF").onclick=()=>resetAngle("front");
+$("lessB").onclick=()=>setFineAngle("back",-1);$("moreB").onclick=()=>setFineAngle("back",1);$("resetB").onclick=()=>resetAngle("back");
 $("ac").onchange=renderId;$("enId").onchange=()=>{for(const k in slots){slots[k].enh=null;}renderId();};
 async function cropSlot(k){
  const sl=slots[k];if(!sl.bmp){say("Pehle is hisse ki photo chunein.","info");return;}
