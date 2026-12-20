@@ -574,27 +574,32 @@ function detectAxisAlignedCardCrop(b){
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function drawCard(ctx,slot,x,y,w,h,auto){
- const [BW,BH]=dimsOf(slot.bmp),src=slot.enh||slot.bmp,user=((slot.rot%360)+360)%360,[tw,th]=user%180?[h,w]:[w,h];
- ctx.save();roundRect(ctx,x,y,w,h,36);ctx.clip();
- ctx.translate(x+w/2,y+h/2);ctx.rotate(user*Math.PI/180);
- // Keep all card corners inside the fixed print slot during fine rotation.
- const rad=user*Math.PI/180,ca=Math.abs(Math.cos(rad)),saUser=Math.abs(Math.sin(rad));
- const fit=Math.min(1,w/Math.max(1,w*ca+h*saUser),h/Math.max(1,w*saUser+h*ca));
- ctx.scale(fit,fit);
+ const [BW,BH]=dimsOf(slot.bmp),src=slot.enh||slot.bmp,user=((slot.rot%360)+360)%360;
+ const quarterTurn=Math.abs(user%180)===90,[tw,th]=quarterTurn?[h,w]:[w,h];
+ // First render the card into its own correctly-sized surface. Crop geometry is
+ // resolved here, before user rotation, so fine-angle adjustments cannot change
+ // the crop window or accidentally translate the source photo out of the frame.
+ const card=document.createElement("canvas");card.width=Math.max(1,Math.round(tw));card.height=Math.max(1,Math.round(th));
+ const cc=card.getContext("2d");
+ cc.fillStyle="#fff";cc.fillRect(0,0,card.width,card.height);
  if(auto&&slot.crop){
-  const r=slot.crop,sa=r.w/r.h,ta=tw/th;
-  let sx,sy;
-  // Contain the complete detected card. Cover-scaling here was cutting off
-  // the left/right edges when the user applied even a 1-degree rotation.
-  if(Math.abs(sa/ta-1)<0.08){sx=tw/r.w;sy=th/r.h;}else{sx=sy=Math.min(tw/r.w,th/r.h);}
-  ctx.scale(sx,sy);ctx.rotate(-r.a);ctx.drawImage(src,-r.cx,-r.cy,BW,BH);
+  const r=slot.crop;
+  const sx=tw/Math.max(1,r.w),sy=th/Math.max(1,r.h);
+  cc.save();cc.translate(tw/2,th/2);cc.rotate(-r.a);cc.scale(sx,sy);
+  cc.drawImage(src,-r.cx,-r.cy,BW,BH);cc.restore();
  }else{
-  // no crop: fit the whole photo (turn it sideways if it is a tall photo)
-  const turn=(user%180?BH/BW:BW/BH)<1?Math.PI/2:0,[pw,ph]=turn?[BH,BW]:[BW,BH],sc=Math.max(tw/pw,th/ph);
-  ctx.rotate(turn);ctx.scale(sc,sc);ctx.drawImage(src,-BW/2,-BH/2,BW,BH);
+  // Fit the entire source photo into the card surface without clipping.
+  const turn=(tw/th>1?BH>BW:BW>BH)?Math.PI/2:0;
+  const pw=turn?BH:BW,ph=turn?BW:BH,sc=Math.min(tw/pw,th/ph);
+  cc.save();cc.translate(tw/2,th/2);cc.rotate(turn);cc.scale(sc,sc);
+  cc.drawImage(src,-BW/2,-BH/2,BW,BH);cc.restore();
  }
+ const rad=user*Math.PI/180,ca=Math.abs(Math.cos(rad)),sa=Math.abs(Math.sin(rad));
+ const rotatedW=tw*ca+th*sa,rotatedH=tw*sa+th*ca;
+ const fit=Math.min(1,w/Math.max(1,rotatedW),h/Math.max(1,rotatedH));
+ ctx.save();ctx.translate(x+w/2,y+h/2);ctx.rotate(rad);ctx.scale(fit,fit);
+ ctx.drawImage(card,-tw/2,-th/2,tw,th);
  ctx.restore();
- ctx.save();ctx.strokeStyle="#9ca3af";ctx.lineWidth=3;roundRect(ctx,x,y,w,h,36);ctx.stroke();ctx.restore();
 }
 function renderId(){
  const cv=$("idcv"),ctx=cv.getContext("2d"),auto=$("ac").checked;
