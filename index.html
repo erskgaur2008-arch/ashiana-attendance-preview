@@ -574,7 +574,9 @@ function drawCard(ctx,slot,x,y,w,h,auto){
  if(auto&&slot.crop){
   const r=slot.crop,sa=r.w/r.h,ta=tw/th;
   let sx,sy;
-  if(Math.abs(sa/ta-1)<0.08){sx=tw/r.w;sy=th/r.h;}else{sx=sy=Math.max(tw/r.w,th/r.h);}
+  // Contain the complete detected card. Cover-scaling here was cutting off
+  // the left/right edges when the user applied even a 1-degree rotation.
+  if(Math.abs(sa/ta-1)<0.08){sx=tw/r.w;sy=th/r.h;}else{sx=sy=Math.min(tw/r.w,th/r.h);}
   ctx.scale(sx,sy);ctx.rotate(-r.a);ctx.drawImage(src,-r.cx,-r.cy,BW,BH);
  }else{
   // no crop: fit the whole photo (turn it sideways if it is a tall photo)
