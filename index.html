@@ -479,7 +479,17 @@ function detectCrop(b){
  const edgeCrop=detectAxisAlignedCardCrop(b);
  // Prefer a strong four-edge rectangle over a large foreground blob; busy backgrounds
  // can otherwise make the whole photo look like one connected component.
- return edgeCrop&&edgeCrop.confidence>=.075?edgeCrop:(bestScore>=.48?best:null);
+ if(edgeCrop&&edgeCrop.confidence>=.075)return edgeCrop;
+ if(bestScore>=.48&&best)return best;
+ // Last-resort fallback for colourful/busy backgrounds (for example a blue
+ // bedsheet) where background segmentation can merge with the card. Keep a
+ // centered ID-card-shaped crop instead of showing the entire photograph.
+ // Users can fine-tune this with the existing Crop button.
+ const targetW=Math.min(W*.72,H*1.586*.72),targetH=targetW/1.586;
+ if(targetW>=W*.28&&targetH>=H*.18){
+  return {cx:W/2,cy:H/2,w:targetW,h:targetH,a:0,confidence:.30,fallback:true};
+ }
+ return null;
 }
 function detectBrightCardCrop(b){
  // A secondary detector for cards with a pale printed face on a cluttered scene.
