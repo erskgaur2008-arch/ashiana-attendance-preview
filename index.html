@@ -74,8 +74,8 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
     </div>
     <div id="idMode" class="hide">
       <div class="mut">ID card ki photo chunein. Card tedha ya table par rakha ho to bhi apne aap pehchan kar seedha aur crop hokar A4 page par asli size (85.6 × 54 mm) mein aayega.</div>
-      <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ 90°</button></span></div><div class="fine">Seedha karein: <button type="button" id="lessF">− 1°</button><button type="button" id="moreF">+ 1°</button><button type="button" id="resetF">Reset</button><span id="angleF">0°</span></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"></div>
-      <div class="slot"><div class="top"><b>Peeche ka hissa (Back)</b><span class="acts"><button type="button" id="cropB">✂ Crop</button><button type="button" id="rotB">↻ 90°</button></span></div><div class="fine">Seedha karein: <button type="button" id="lessB">− 1°</button><button type="button" id="moreB">+ 1°</button><button type="button" id="resetB">Reset</button><span id="angleB">0°</span></div><input type="file" id="fB" accept="image/jpeg,image/png,image/webp"></div>
+      <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ 90°</button><button type="button" id="perspF">4 Corner</button></span></div><div class="fine">Seedha karein: <button type="button" id="lessF">− 1°</button><button type="button" id="moreF">+ 1°</button><button type="button" id="resetF">Reset</button><span id="angleF">0°</span></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"></div>
+      <div class="slot"><div class="top"><b>Peeche ka hissa (Back)</b><span class="acts"><button type="button" id="cropB">✂ Crop</button><button type="button" id="rotB">↻ 90°</button><button type="button" id="perspB">4 Corner</button></span></div><div class="fine">Seedha karein: <button type="button" id="lessB">− 1°</button><button type="button" id="moreB">+ 1°</button><button type="button" id="resetB">Reset</button><span id="angleB">0°</span></div><input type="file" id="fB" accept="image/jpeg,image/png,image/webp"></div>
       <label class="chk"><input type="checkbox" id="ac" checked> Auto crop + seedha karein (card apne aap detect hoga)</label>
       <label class="chk"><input type="checkbox" id="enId"> ✨ Photo saaf karein (andheri / dhundhli photo ke liye)</label>
       <canvas id="idcv" width="2480" height="3508"></canvas>
@@ -633,10 +633,55 @@ $("fF").onchange=e=>pickSlot("front",e.target.files[0]);
 $("fB").onchange=e=>pickSlot("back",e.target.files[0]);
 function setFineAngle(k,d){const sl=slots[k];sl.rot=((sl.rot+d)%360+360)%360;const id=k==="front"?"F":"B";$( "angle"+id).textContent=(sl.rot>180?sl.rot-360:sl.rot)+"°";renderId();}
 function resetAngle(k){slots[k].rot=0;const id=k==="front"?"F":"B";$("angle"+id).textContent="0°";renderId();}
-$("rotF").onclick=()=>setFineAngle("front",90);$("rotB").onclick=()=>setFineAngle("back",90);
+$("rotF").onclick=()=>setFineAngle("front",90);$("rotB").onclick=()=>setFineAngle("back",90);$("perspF").onclick=()=>perspectiveSlot("front");$("perspB").onclick=()=>perspectiveSlot("back");
 $("lessF").onclick=()=>setFineAngle("front",-1);$("moreF").onclick=()=>setFineAngle("front",1);$("resetF").onclick=()=>resetAngle("front");
 $("lessB").onclick=()=>setFineAngle("back",-1);$("moreB").onclick=()=>setFineAngle("back",1);$("resetB").onclick=()=>resetAngle("back");
 $("ac").onchange=renderId;$("enId").onchange=()=>{for(const k in slots){slots[k].enh=null;}renderId();};
+
+function perspectiveDialog(bmp){
+ return new Promise(resolve=>{
+  const [W,H]=dimsOf(bmp),ov=document.createElement("div");ov.id="cropModal";
+  ov.innerHTML='<div class="cbox"><div class="mut" style="color:#e2e8f0;text-align:center">Card ke 4 kone par green points rakhein. Har corner ko drag karein.</div><canvas></canvas><div class="crow"><button type="button" data-a="cancel">Cancel</button><button type="button" data-a="ok" class="pri">✔ Seedha karein</button></div></div>';
+  document.body.append(ov);
+  const cv=ov.querySelector("canvas"),ctx=cv.getContext("2d"),k=Math.min(Math.min(innerWidth-24,560)/W,Math.max(200,innerHeight*.58)/H);
+  cv.width=Math.round(W*k);cv.height=Math.round(H*k);
+  let pts=[[.08,.08],[.92,.08],[.92,.92],[.08,.92]].map(([x,y])=>({x:x*cv.width,y:y*cv.height}));
+  const radius=15,draw=()=>{
+   ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bmp,0,0,cv.width,cv.height);
+   ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
+   ctx.fillStyle="rgba(16,185,129,.12)";ctx.fill();ctx.strokeStyle="#10b981";ctx.lineWidth=3;ctx.stroke();
+   pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fillStyle="#10b981";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(i+1),p.x,p.y);});
+  };
+  const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height};};
+  let active=-1;
+  cv.onpointerdown=e=>{const p=pos(e);active=pts.reduce((best,q,i)=>Math.hypot(q.x-p.x,q.y-p.y)<Math.hypot(pts[best].x-p.x,pts[best].y-p.y)?i:best,0);if(Math.hypot(pts[active].x-p.x,pts[active].y-p.y)>radius*3)active=-1;if(active>=0){cv.setPointerCapture(e.pointerId);e.preventDefault();}};
+  cv.onpointermove=e=>{if(active<0)return;const p=pos(e);pts[active]={x:Math.max(0,Math.min(cv.width,p.x)),y:Math.max(0,Math.min(cv.height,p.y))};draw();};
+  cv.onpointerup=cv.onpointercancel=()=>active=-1;
+  const close=v=>{document.removeEventListener("keydown",key);ov.remove();resolve(v);};
+  const key=e=>{if(e.key==="Escape")close(null);};document.addEventListener("keydown",key);
+  ov.onclick=e=>{const a=e.target.dataset?.a;if(a==="cancel")close(null);if(a==="ok")close(pts.map(p=>({x:p.x/k,y:p.y/k})));};
+  draw();
+ });
+}
+function solveLinear(A,b){
+ const n=b.length,m=A.map((r,i)=>[...r,b[i]]);
+ for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(m[r][c])>Math.abs(m[p][c]))p=r;if(Math.abs(m[p][c])<1e-10)throw Error("Corners sahi set karein.");[m[c],m[p]]=[m[p],m[c]];const d=m[c][c];for(let j=c;j<=n;j++)m[c][j]/=d;for(let r=0;r<n;r++)if(r!==c){const z=m[r][c];for(let j=c;j<=n;j++)m[r][j]-=z*m[c][j];}}
+ return m.map(r=>r[n]);
+}
+function perspectiveWarp(bitmap,points){
+ const [sw,sh]=dimsOf(bitmap),dw=1011,dh=638;
+ const dst=[[0,0],[dw,0],[dw,dh],[0,dh]],A=[],b=[];
+ for(let i=0;i<4;i++){const [x,y]=dst[i],u=points[i].x,v=points[i].y;A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v);}
+ const h=solveLinear(A,b),src=document.createElement("canvas");src.width=sw;src.height=sh;const sc=src.getContext("2d",{willReadFrequently:true});sc.drawImage(bitmap,0,0);const input=sc.getImageData(0,0,sw,sh),out=document.createElement("canvas");out.width=dw;out.height=dh;const oc=out.getContext("2d"),image=oc.createImageData(dw,dh),d=image.data;
+ for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){const z=h[6]*x+h[7]*y+1,u=(h[0]*x+h[1]*y+h[2])/z,v=(h[3]*x+h[4]*y+h[5])/z,ix=Math.max(0,Math.min(sw-1,u)),iy=Math.max(0,Math.min(sh-1,v)),x0=Math.floor(ix),y0=Math.floor(iy),x1=Math.min(sw-1,x0+1),y1=Math.min(sh-1,y0+1),fx=ix-x0,fy=iy-y0,di=(y*dw+x)*4;
+  for(let c=0;c<3;c++){const a=input.data[(y0*sw+x0)*4+c]*(1-fx)+input.data[(y0*sw+x1)*4+c]*fx,bb=input.data[(y1*sw+x0)*4+c]*(1-fx)+input.data[(y1*sw+x1)*4+c]*fx;d[di+c]=a*(1-fy)+bb*fy;}d[di+3]=255;
+ }
+ oc.putImageData(image,0,0);return out;
+}
+async function perspectiveSlot(k){
+ const sl=slots[k];if(!sl.bmp){say("Pehle is hisse ki photo chunein.","info");return;}
+ try{const points=await perspectiveDialog(sl.bmp);if(!points)return;sl.bmp=perspectiveWarp(sl.bmp,points);sl.crop=null;sl.rot=0;sl.enh=null;sl.triedEnh=false;const id=k==="front"?"F":"B";$("angle"+id).textContent="0°";$("ac").checked=false;renderId();say("4-corner perspective correction lag gayi. Preview check karein.","ok");}catch(e){say(e.message||"Perspective correction nahi ho payi.","err");}
+}
 async function cropSlot(k){
  const sl=slots[k];if(!sl.bmp){say("Pehle is hisse ki photo chunein.","info");return;}
  const [W,H]=dimsOf(sl.bmp);let init=null;
