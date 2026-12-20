@@ -583,7 +583,7 @@ function renderId(){
  // and center the group on the A4 sheet to avoid the large unused lower area.
  const CW=1011,CH=638,GAP=140,loaded=["front","back"].filter(k=>slots[k].bmp);
  const totalW=loaded.length===2?CW*2+GAP:CW;
- const x0=Math.round((cv.width-totalW)/2),y=Math.round((cv.height-CH)/2);
+ const x0=Math.round((cv.width-totalW)/2),y=72;
  for(let i=0;i<loaded.length;i++){
   const k=loaded[i],sl=slots[k];
   if(sl.bmp&&$("enId").checked&&!sl.enh){sl.enh=enhanceAuto(toCanvas(sl.bmp));if(!sl.crop&&!sl.triedEnh){sl.triedEnh=true;const [OW]=dimsOf(sl.bmp),f2=OW/sl.enh.width,c2=detectCrop(sl.enh);if(c2)sl.crop={cx:c2.cx*f2,cy:c2.cy*f2,w:c2.w*f2,h:c2.h*f2,a:c2.a,confidence:c2.confidence};}}
