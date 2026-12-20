@@ -771,42 +771,57 @@ passportCanvas.addEventListener("pointerup",()=>passport.drag=null);passportCanv
 $("passportSize").onchange=passportDraw;
 $("passportBackground").onchange=passportDraw;$("passportCustomBg").oninput=()=>{if($("passportBackground").value==="custom")passportDraw();};
 $("passportOriginalBg").onclick=()=>{passport.cutout=null;$("passportBgStatus").textContent="Original photo background restored.";$("passportRemoveBg").disabled=false;passportDraw();};
-$("passportRemoveBg").onclick=async()=>{const btn=$("passportRemoveBg");if(!passport.image){$("passportBgStatus").textContent="Pehle photo upload karein.";return;}btn.disabled=true;$("passportBgStatus").textContent="AI background remove ho raha hai…";try{await loadPassportSegmentation();await passportSegment();$("passportBgStatus").textContent="Background remove ho gaya. Ab colour choose karein.";}catch(err){$("passportBgStatus").textContent="Background remove nahi ho paya: "+(err.message||"dobara koshish karein.");}finally{btn.disabled=false;passportDraw();}};
-let passportSegmenter=null,passportSegmenterReady=null;
-async function loadPassportSegmentation(){
- if(passportSegmenter)return;
- if(!passportSegmenterReady)passportSegmenterReady=(async()=>{
-  await loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js");
-  passportSegmenter=new SelfieSegmentation({locateFile:file=>"https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/"+file});
-  passportSegmenter.setOptions({modelSelection:1});
+$("passportRemoveBg").onclick=async()=>{
+ const btn=$("passportRemoveBg");
+ if(!passport.image){$("passportBgStatus").textContent="Pehle photo upload karein.";return;}
+ btn.disabled=true;
+ $("passportBgStatus").textContent="Portrait AI model load ho raha hai. First time model download mein thoda samay lag sakta hai…";
+ try{
+  await loadPassportMattingModel();
+  $("passportBgStatus").textContent="Photo ka fine hair/edge matte ban raha hai…";
+  await passportSegment();
+  $("passportBgStatus").textContent="Naya portrait matte apply ho gaya. Background colour choose karke edges check karein.";
+ }catch(err){
+  $("passportBgStatus").textContent="Background remove nahi ho paya: "+(err.message||"Internet check karke dobara try karein.");
+ }finally{btn.disabled=false;passportDraw();}
+};
+let passportMattingPipeline=null,passportMattingReady=null;
+async function loadPassportMattingModel(){
+ if(passportMattingPipeline)return;
+ if(!passportMattingReady)passportMattingReady=(async()=>{
+  // MODNet is a portrait-matting model (Apache-2.0), better suited to soft
+  // hair and clothing boundaries than the previous selfie-segmentation mask.
+  const {pipeline}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
+  passportMattingPipeline=await pipeline("background-removal","Xenova/modnet");
  })();
- await passportSegmenterReady;
+ try{await passportMattingReady;}catch(err){passportMattingReady=null;passportMattingPipeline=null;throw err;}
 }
 async function passportSegment(){
- const [iw,ih]=dimsOf(passport.image),maskCanvas=document.createElement("canvas");maskCanvas.width=iw;maskCanvas.height=ih;
- const output=await new Promise((resolve,reject)=>{
-  const timeout=setTimeout(()=>reject(Error("AI model response timeout.")),30000);
-  passportSegmenter.onResults(results=>{clearTimeout(timeout);resolve(results);});
-  passportSegmenter.send({image:passport.image}).catch(err=>{clearTimeout(timeout);reject(err);});
- });
- // Refine MediaPipe's soft mask before compositing. The raw mask leaves
- // low-confidence background pixels around hair/clothing, which appear as
- // cyan/green halos on a white replacement background.
+ const [iw,ih]=dimsOf(passport.image);
+ const source=document.createElement("canvas");source.width=iw;source.height=ih;
+ source.getContext("2d").drawImage(passport.image,0,0,iw,ih);
+ const blob=await new Promise((resolve,reject)=>source.toBlob(b=>b?resolve(b):reject(Error("Photo prepare nahi ho payi.")),"image/png"));
+ const url=URL.createObjectURL(blob);
+ let result;
+ try{result=await passportMattingPipeline(url);}finally{URL.revokeObjectURL(url);}
+ if(!result||!result[0]||typeof result[0].toCanvas!=="function")throw Error("AI model se matte nahi mila. Dobara try karein.");
+ const rawMask=result[0].toCanvas();
+ const maskCanvas=document.createElement("canvas");maskCanvas.width=iw;maskCanvas.height=ih;
  const maskCtx=maskCanvas.getContext("2d",{willReadFrequently:true});
- maskCtx.drawImage(output.segmentationMask,0,0,iw,ih);
- const maskData=maskCtx.getImageData(0,0,iw,ih),md=maskData.data;
- const low=0.38,high=0.78;
- for(let i=0;i<md.length;i+=4){
-  const v=md[i]/255;
-  const t=Math.max(0,Math.min(1,(v-low)/(high-low)));
-  const alpha=t*t*(3-2*t);
-  md[i]=md[i+1]=md[i+2]=255;
-  md[i+3]=Math.round(alpha*255);
+ maskCtx.drawImage(rawMask,0,0,iw,ih);
+ const data=maskCtx.getImageData(0,0,iw,ih),px=data.data;
+ // MODNet returns a soft alpha matte. Preserve its gradients for hair strands;
+ // do not hard-threshold the mask, which creates jagged pixelated outlines.
+ for(let i=0;i<px.length;i+=4){
+  const alpha=Math.max(0,Math.min(255,Math.round((px[i]+px[i+1]+px[i+2])/3)));
+  px[i]=px[i+1]=px[i+2]=255;px[i+3]=alpha;
  }
- maskCtx.putImageData(maskData,0,0);
- const cut=document.createElement("canvas");cut.width=iw;cut.height=ih;const ctx=cut.getContext("2d");
- ctx.drawImage(passport.image,0,0,iw,ih);
- ctx.globalCompositeOperation="destination-in";ctx.drawImage(maskCanvas,0,0,iw,ih);
+ maskCtx.putImageData(data,0,0);
+ const cut=document.createElement("canvas");cut.width=iw;cut.height=ih;
+ const ctx=cut.getContext("2d");
+ ctx.drawImage(source,0,0);
+ ctx.globalCompositeOperation="destination-in";
+ ctx.drawImage(maskCanvas,0,0,iw,ih);
  ctx.globalCompositeOperation="source-over";
  passport.cutout=cut;
 }
