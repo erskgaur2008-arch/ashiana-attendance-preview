@@ -789,9 +789,25 @@ async function passportSegment(){
   passportSegmenter.onResults(results=>{clearTimeout(timeout);resolve(results);});
   passportSegmenter.send({image:passport.image}).catch(err=>{clearTimeout(timeout);reject(err);});
  });
- const maskCtx=maskCanvas.getContext("2d");maskCtx.drawImage(output.segmentationMask,0,0,iw,ih);
+ // Refine MediaPipe's soft mask before compositing. The raw mask leaves
+ // low-confidence background pixels around hair/clothing, which appear as
+ // cyan/green halos on a white replacement background.
+ const maskCtx=maskCanvas.getContext("2d",{willReadFrequently:true});
+ maskCtx.drawImage(output.segmentationMask,0,0,iw,ih);
+ const maskData=maskCtx.getImageData(0,0,iw,ih),md=maskData.data;
+ const low=0.38,high=0.78;
+ for(let i=0;i<md.length;i+=4){
+  const v=md[i]/255;
+  const t=Math.max(0,Math.min(1,(v-low)/(high-low)));
+  const alpha=t*t*(3-2*t);
+  md[i]=md[i+1]=md[i+2]=255;
+  md[i+3]=Math.round(alpha*255);
+ }
+ maskCtx.putImageData(maskData,0,0);
  const cut=document.createElement("canvas");cut.width=iw;cut.height=ih;const ctx=cut.getContext("2d");
- ctx.drawImage(passport.image,0,0,iw,ih);ctx.globalCompositeOperation="destination-in";ctx.drawImage(maskCanvas,0,0,iw,ih);ctx.globalCompositeOperation="source-over";
+ ctx.drawImage(passport.image,0,0,iw,ih);
+ ctx.globalCompositeOperation="destination-in";ctx.drawImage(maskCanvas,0,0,iw,ih);
+ ctx.globalCompositeOperation="source-over";
  passport.cutout=cut;
 }
 async function passportA4Blob(){
