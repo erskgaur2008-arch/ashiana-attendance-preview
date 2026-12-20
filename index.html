@@ -579,15 +579,20 @@ function drawCard(ctx,slot,x,y,w,h,auto){
 function renderId(){
  const cv=$("idcv"),ctx=cv.getContext("2d"),auto=$("ac").checked;
  ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
- const CW=1011,CH=638,x=Math.round((cv.width-CW)/2);
- let y=330;
- for(const k of ["front","back"]){
-  const sl=slots[k];
+ // Keep the exact 85.6 × 54 mm card dimensions. Place front/back side by side
+ // and center the group on the A4 sheet to avoid the large unused lower area.
+ const CW=1011,CH=638,GAP=140,loaded=["front","back"].filter(k=>slots[k].bmp);
+ const totalW=loaded.length===2?CW*2+GAP:CW;
+ const x0=Math.round((cv.width-totalW)/2),y=Math.round((cv.height-CH)/2);
+ for(let i=0;i<loaded.length;i++){
+  const k=loaded[i],sl=slots[k];
   if(sl.bmp&&$("enId").checked&&!sl.enh){sl.enh=enhanceAuto(toCanvas(sl.bmp));if(!sl.crop&&!sl.triedEnh){sl.triedEnh=true;const [OW]=dimsOf(sl.bmp),f2=OW/sl.enh.width,c2=detectCrop(sl.enh);if(c2)sl.crop={cx:c2.cx*f2,cy:c2.cy*f2,w:c2.w*f2,h:c2.h*f2,a:c2.a,confidence:c2.confidence};}}
   if(sl.bmp&&!$("enId").checked)sl.enh=null;
-  if(!sl.bmp){if(k==="front"){ctx.fillStyle="#94a3b8";ctx.font="64px sans-serif";ctx.textAlign="center";ctx.fillText("Front ki photo chunein",cv.width/2,y+CH/2);}continue;}
-  drawCard(ctx,sl,x,y,CW,CH,auto);
-  y+=CH+160;
+  drawCard(ctx,sl,x0+i*(CW+GAP),y,CW,CH,auto);
+ }
+ if(!loaded.length){
+  ctx.fillStyle="#94a3b8";ctx.font="64px sans-serif";ctx.textAlign="center";
+  ctx.fillText("Front ki photo chunein",cv.width/2,cv.height/2);
  }
 }
 async function pickSlot(k,file){
