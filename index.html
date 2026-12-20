@@ -567,6 +567,10 @@ function drawCard(ctx,slot,x,y,w,h,auto){
  const [BW,BH]=dimsOf(slot.bmp),src=slot.enh||slot.bmp,user=((slot.rot%360)+360)%360,[tw,th]=user%180?[h,w]:[w,h];
  ctx.save();roundRect(ctx,x,y,w,h,36);ctx.clip();
  ctx.translate(x+w/2,y+h/2);ctx.rotate(user*Math.PI/180);
+ // Keep all card corners inside the fixed print slot during fine rotation.
+ const rad=user*Math.PI/180,ca=Math.abs(Math.cos(rad)),saUser=Math.abs(Math.sin(rad));
+ const fit=Math.min(1,w/Math.max(1,w*ca+h*saUser),h/Math.max(1,w*saUser+h*ca));
+ ctx.scale(fit,fit);
  if(auto&&slot.crop){
   const r=slot.crop,sa=r.w/r.h,ta=tw/th;
   let sx,sy;
