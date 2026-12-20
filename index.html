@@ -638,14 +638,24 @@ $("lessF").onclick=()=>setFineAngle("front",-1);$("moreF").onclick=()=>setFineAn
 $("lessB").onclick=()=>setFineAngle("back",-1);$("moreB").onclick=()=>setFineAngle("back",1);$("resetB").onclick=()=>resetAngle("back");
 $("ac").onchange=renderId;$("enId").onchange=()=>{for(const k in slots){slots[k].enh=null;}renderId();};
 
-function perspectiveDialog(bmp){
+function perspectiveDialog(bmp,initialCrop){
  return new Promise(resolve=>{
   const [W,H]=dimsOf(bmp),ov=document.createElement("div");ov.id="cropModal";
   ov.innerHTML='<div class="cbox"><div class="mut" style="color:#e2e8f0;text-align:center">Card ke 4 kone par green points rakhein. Har corner ko drag karein.</div><canvas></canvas><div class="crow"><button type="button" data-a="cancel">Cancel</button><button type="button" data-a="ok" class="pri">✔ Seedha karein</button></div></div>';
   document.body.append(ov);
   const cv=ov.querySelector("canvas"),ctx=cv.getContext("2d"),k=Math.min(Math.min(innerWidth-24,560)/W,Math.max(200,innerHeight*.58)/H);
   cv.width=Math.round(W*k);cv.height=Math.round(H*k);
-  let pts=[[.08,.08],[.92,.08],[.92,.92],[.08,.92]].map(([x,y])=>({x:x*cv.width,y:y*cv.height}));
+  // Start with the detected card rectangle when available. If detection is uncertain,
+  // use a centered ID-card-shaped guide instead of selecting the entire photo.
+  let sourceCorners;
+  if(initialCrop&&initialCrop.w>0&&initialCrop.h>0){
+   const {cx,cy,w:rw,h:rh,a=0}=initialCrop,cs=Math.cos(a),sn=Math.sin(a);
+   sourceCorners=[[-rw/2,-rh/2],[rw/2,-rh/2],[rw/2,rh/2],[-rw/2,rh/2]].map(([x,y])=>({x:cx+x*cs-y*sn,y:cy+x*sn+y*cs}));
+  }else{
+   const rw=Math.min(W*.72,H*1.586*.72),rh=rw/1.586,cx=W/2,cy=H/2;
+   sourceCorners=[{x:cx-rw/2,y:cy-rh/2},{x:cx+rw/2,y:cy-rh/2},{x:cx+rw/2,y:cy+rh/2},{x:cx-rw/2,y:cy+rh/2}];
+  }
+  let pts=sourceCorners.map(p=>({x:Math.max(0,Math.min(cv.width,p.x*k)),y:Math.max(0,Math.min(cv.height,p.y*k))}));
   const radius=15,draw=()=>{
    ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bmp,0,0,cv.width,cv.height);
    ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
@@ -680,7 +690,7 @@ function perspectiveWarp(bitmap,points){
 }
 async function perspectiveSlot(k){
  const sl=slots[k];if(!sl.bmp){say("Pehle is hisse ki photo chunein.","info");return;}
- try{const points=await perspectiveDialog(sl.bmp);if(!points)return;sl.bmp=perspectiveWarp(sl.bmp,points);sl.crop=null;sl.rot=0;sl.enh=null;sl.triedEnh=false;const id=k==="front"?"F":"B";$("angle"+id).textContent="0°";$("ac").checked=false;renderId();say("4-corner perspective correction lag gayi. Preview check karein.","ok");}catch(e){say(e.message||"Perspective correction nahi ho payi.","err");}
+ try{const points=await perspectiveDialog(sl.bmp,sl.crop);if(!points)return;sl.bmp=perspectiveWarp(sl.bmp,points);sl.crop=null;sl.rot=0;sl.enh=null;sl.triedEnh=false;const id=k==="front"?"F":"B";$("angle"+id).textContent="0°";$("ac").checked=false;renderId();say("4-corner perspective correction lag gayi. Preview check karein.","ok");}catch(e){say(e.message||"Perspective correction nahi ho payi.","err");}
 }
 async function cropSlot(k){
  const sl=slots[k];if(!sl.bmp){say("Pehle is hisse ki photo chunein.","info");return;}
