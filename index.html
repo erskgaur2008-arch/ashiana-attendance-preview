@@ -810,9 +810,29 @@ async function passportSegment(){
  // that corrupts the subject colours and creates the pale/negative preview.
  const rgbaCutout=result[0].toCanvas();
  const cut=document.createElement("canvas");cut.width=iw;cut.height=ih;
- const ctx=cut.getContext("2d");
+ const ctx=cut.getContext("2d",{willReadFrequently:true});
  ctx.clearRect(0,0,iw,ih);
  ctx.drawImage(rgbaCutout,0,0,iw,ih);
+ // Decontaminate semi-transparent boundary pixels: MODNet can retain a
+ // little of the old room colour in RGB at hair/shoulder edges. Borrow RGB
+ // from the nearest confident foreground pixel while keeping the soft alpha.
+ const frame=ctx.getImageData(0,0,iw,ih),p=frame.data;
+ const w=iw,h=ih,copy=new Uint8ClampedArray(p);
+ const radius=6,alphaFloor=18;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const idx=(y*w+x)*4,a=p[idx+3];
+  if(a<=alphaFloor){p[idx+3]=0;continue;}
+  if(a>=238)continue;
+  let best=-1,bestD=1e9;
+  for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+   const d=dx*dx+dy*dy;if(!d||d>=bestD)continue;
+   const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;
+   const ni=(yy*w+xx)*4,na=copy[ni+3];
+   if(na>=220){best=ni;bestD=d;}
+  }
+  if(best>=0){p[idx]=copy[best];p[idx+1]=copy[best+1];p[idx+2]=copy[best+2];}
+ }
+ ctx.putImageData(frame,0,0);
  passport.cutout=cut;
 }
 async function passportA4Blob(){
