@@ -804,25 +804,15 @@ async function passportSegment(){
  const url=URL.createObjectURL(blob);
  let result;
  try{result=await passportMattingPipeline(url);}finally{URL.revokeObjectURL(url);}
- if(!result||!result[0]||typeof result[0].toCanvas!=="function")throw Error("AI model se matte nahi mila. Dobara try karein.");
- const rawMask=result[0].toCanvas();
- const maskCanvas=document.createElement("canvas");maskCanvas.width=iw;maskCanvas.height=ih;
- const maskCtx=maskCanvas.getContext("2d",{willReadFrequently:true});
- maskCtx.drawImage(rawMask,0,0,iw,ih);
- const data=maskCtx.getImageData(0,0,iw,ih),px=data.data;
- // MODNet returns a soft alpha matte. Preserve its gradients for hair strands;
- // do not hard-threshold the mask, which creates jagged pixelated outlines.
- for(let i=0;i<px.length;i+=4){
-  const alpha=Math.max(0,Math.min(255,Math.round((px[i]+px[i+1]+px[i+2])/3)));
-  px[i]=px[i+1]=px[i+2]=255;px[i+3]=alpha;
- }
- maskCtx.putImageData(data,0,0);
+ if(!result||!result[0]||typeof result[0].toCanvas!=="function")throw Error("AI model output nahi mila. Dobara try karein.");
+ // Transformers.js background-removal already returns an RGBA cutout
+ // (RGB subject pixels + alpha matte). Do NOT average RGB into alpha:
+ // that corrupts the subject colours and creates the pale/negative preview.
+ const rgbaCutout=result[0].toCanvas();
  const cut=document.createElement("canvas");cut.width=iw;cut.height=ih;
  const ctx=cut.getContext("2d");
- ctx.drawImage(source,0,0);
- ctx.globalCompositeOperation="destination-in";
- ctx.drawImage(maskCanvas,0,0,iw,ih);
- ctx.globalCompositeOperation="source-over";
+ ctx.clearRect(0,0,iw,ih);
+ ctx.drawImage(rgbaCutout,0,0,iw,ih);
  passport.cutout=cut;
 }
 async function passportA4Blob(){
