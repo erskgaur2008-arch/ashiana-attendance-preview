@@ -50,6 +50,15 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 #cropModal .crow button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
 #cropModal .crow button.pri{background:var(--g);color:#fff;border-color:var(--g)}
 .fine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px;color:#64748b;font-size:14px}.fine button{padding:6px 10px;min-height:34px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font-size:14px}.fine span{font-weight:700;color:#0f172a;margin-left:auto}#passportMode .preview{width:100%;max-width:320px;display:block;margin:12px auto;border:1px solid var(--bd);background:#fff;touch-action:none}
+#passportMode .passport-stage{position:relative;width:100%;max-width:320px;margin:12px auto;line-height:0}
+#passportMode .passport-stage .preview{width:100%;margin:0;border:0;display:block;touch-action:none}
+#passportMode .passport-crop-overlay{position:absolute;inset:0;border:2px solid #0f766e;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.8)}
+#passportMode .passport-crop-overlay:before,#passportMode .passport-crop-overlay:after{content:"";position:absolute;background:rgba(255,255,255,.85);pointer-events:none}
+#passportMode .passport-crop-overlay:before{left:33.333%;top:0;bottom:0;width:1px;box-shadow:calc(100% - 1px) 0 0 rgba(255,255,255,.85)}
+#passportMode .passport-crop-overlay:after{top:33.333%;left:0;right:0;height:1px;box-shadow:0 calc(100% - 1px) 0 rgba(255,255,255,.85)}
+#passportMode .passport-crop-overlay i{position:absolute;background:rgba(255,255,255,.85);pointer-events:none}
+#passportMode .passport-crop-overlay i:nth-child(1),#passportMode .passport-crop-overlay i:nth-child(2){height:1px;left:0;right:0;top:66.666%}
+#passportMode .passport-crop-overlay i:nth-child(3),#passportMode .passport-crop-overlay i:nth-child(4){width:1px;top:0;bottom:0;left:66.666%}
 #passportMode .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #passportMode .controls label{margin:4px 0}
 #passportMode .actionrow{display:flex;gap:8px;flex-wrap:wrap}
@@ -89,14 +98,18 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
     </div>
     <div id="passportMode" class="hide">
       <div class="mut">Passport size photo banayein. Default size 35 × 45 mm hai. Photo upload ya camera se capture karein, phir crop ko adjust karein.</div>
-      <label for="passportFile" class="drop">📷 Photo upload / capture karein</label>
-      <input id="passportFile" type="file" accept="image/*" capture="user">
+      <div class="actionrow">
+        <button type="button" class="btn2" id="passportChoose">🖼️ Gallery / Choose file</button>
+        <button type="button" class="btn2" id="passportCamera">📷 Open camera</button>
+      </div>
+      <input id="passportFile" type="file" accept="image/*" hidden>
+      <input id="passportCameraFile" type="file" accept="image/*" capture="user" hidden>
       <div class="controls">
         <div><label for="passportZoom">Zoom</label><input id="passportZoom" type="range" min="1" max="3" step=".01" value="1"></div>
         <div><label for="passportSize">Photo size</label><select id="passportSize"><option value="35x45">35 × 45 mm (Standard)</option><option value="2x2">2 × 2 inch</option></select></div>
       </div>
       <div class="actionrow"><button type="button" class="btn2" id="passportRotate">↻ Rotate</button><button type="button" class="btn2" id="passportReset">Reset crop</button></div>
-      <canvas id="passportPreview" class="preview" width="413" height="531"></canvas>
+      <div class="passport-stage"><canvas id="passportPreview" class="preview" width="413" height="531"></canvas><div class="passport-crop-overlay" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
       <div class="hint">Photo par ungli/mouse se drag karke position set karein. Zoom slider se size adjust karein. A4 sheet par maximum photos automatic arrange hongi.</div>
       <div class="actionrow"><button type="button" class="btn2" id="passportPdf" disabled>⬇ Download A4 PDF</button><button type="button" class="btn2" id="passportPrint" disabled>🖨 Print A4 sheet</button></div>
       <div id="passportStatus" class="hint" role="status"></div>
@@ -739,7 +752,11 @@ function passportDraw(){
  passportCtx.drawImage(im,-iw*scale/2,-ih*scale/2,iw*scale,ih*scale);
  passportCtx.restore();$("passportPdf").disabled=$("passportPrint").disabled=false;
 }
-$("passportFile").onchange=async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;if(!file.type.startsWith("image/")){ $("passportStatus").textContent="Kripya image file chunein.";return;}try{passport.image=await loadBitmap(file);passport.zoom=1;passport.rotation=0;passport.offsetX=0;passport.offsetY=0;$("passportZoom").value="1";$("passportStatus").textContent="Photo ready. Drag/zoom karke crop set karein.";passportDraw();}catch(err){$("passportStatus").textContent=err.message;}};
+$("passportChoose").onclick=()=>$("passportFile").click();
+$("passportCamera").onclick=()=>$("passportCameraFile").click();
+async function loadPassportFile(file){if(!file)return;if(!file.type.startsWith("image/")){$("passportStatus").textContent="Kripya image file chunein.";return;}try{passport.image=await loadBitmap(file);passport.zoom=1;passport.rotation=0;passport.offsetX=0;passport.offsetY=0;$("passportZoom").value="1";$("passportStatus").textContent="Photo ready. Crop frame ke andar drag/zoom karke position set karein.";passportDraw();}catch(err){$("passportStatus").textContent=err.message;}}
+$("passportFile").onchange=e=>loadPassportFile(e.target.files&&e.target.files[0]);
+$("passportCameraFile").onchange=e=>loadPassportFile(e.target.files&&e.target.files[0]);
 $("passportZoom").oninput=e=>{passport.zoom=Number(e.target.value);passportDraw();};
 $("passportRotate").onclick=()=>{passport.rotation=(passport.rotation+90)%360;passportDraw();};
 $("passportReset").onclick=()=>{passport.zoom=1;passport.rotation=0;passport.offsetX=0;passport.offsetY=0;$("passportZoom").value="1";passportDraw();};
